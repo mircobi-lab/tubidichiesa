@@ -1,0 +1,7 @@
+build/
+*.bin
+*.syx
+*.ram
+roms/
+.DS_Store
+*.wav
