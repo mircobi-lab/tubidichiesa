@@ -83,7 +83,7 @@ private:
         // configurazione
         float f = 0, sign = 1, gr = 0.98f, lpA = 0.5f, eta = 0, jr = 0.45f, jetDrive = 0, jetGain = 3, bias = 0, biasT = 0;
         float out = 1, air = 0, panL = 0.7f, panR = 0.7f, onRate = 0.01f, offRate = 0.01f, rad = 0.6f, weight = 1;
-        float period = 100, jetDelay = 40, reedInc = 0, pos = 0, chiffDecay = 0.999f, onsetScale = 1, jetA = 0, jlp = 0, pPrev = 0, dcA = 0, ydc = 0;
+        float period = 100, jetDelay = 40, reedInc = 0, pos = 0, chiffDecay = 0.999f, onsetScale = 1, jetA = 0, jlp = 0, pPrev = 0, dcA = 0, ydc = 0, mouthMix = 0, boost = 0, kick = 0, kickDecay = 0.999f, envRel = 0.99f, invTarget = 1, yEnv = 0;
         int K = 10, kind = 0;
         bool exists = false;
         // stato

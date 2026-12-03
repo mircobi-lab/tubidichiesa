@@ -2,6 +2,8 @@
 #include <algorithm>
 #include <cmath>
 #include <complex>
+#include <cstdio>
+#include <cstdlib>
 #if defined(__SSE__) || defined(_M_X64) || defined(_M_IX86)
  #include <xmmintrin.h>
 #endif
@@ -19,7 +21,7 @@ const std::array<RankDef, numRanks> rankTable { {
     { bordone16,    "BORDONE 16'",        0.5f, 2, 0.95f, 9000.f, 0,  0.f },
     { principale8,  "PRINCIPALE 8'",      1.f,  0, 1.00f, 9000.f, 0,  0.f },
     { tappato8,     "FLAUTO TAPPATO 8'",  1.f,  2, 0.85f, 9000.f, 0,  0.f },
-    { voceUmana8,   "VOCE UMANA 8'",      1.f,  0, 0.80f, 9000.f, 60, 1.f },   // solo soprani, dal DO centrale
+    { voceUmana8,   "VOCE UMANA 8'",      1.f,  0, 0.60f, 9000.f, 60, 1.f },   // solo soprani, dal DO centrale
     { ottava4,      "OTTAVA 4'",          2.f,  0, 0.80f, 9000.f, 0,  0.f },
     { flauto4,      "FLAUTO IN VIII 4'",  2.f,  1, 0.75f, 9000.f, 0,  0.f },
     { flautoXII,    "FLAUTO IN XII",      3.f,  1, 0.60f, 9000.f, 0,  0.f },
@@ -28,7 +30,7 @@ const std::array<RankDef, numRanks> rankTable { {
     { ripieno,      "VIGESIMASECONDA",    8.f,  0, 0.42f, 5300.f, 0,  0.f },   // file del ripieno: ritornelli
     { ripieno,      "VIGESIMASESTA",      12.f, 0, 0.36f, 5300.f, 0,  0.f },
     { ripieno,      "VIGESIMANONA",       16.f, 0, 0.32f, 5300.f, 0,  0.f },
-    { tromba8,      "TROMBA 8'",          1.f,  3, 0.80f, 2300.f, 0,  0.f },
+    { tromba8,      "TROMBA 8'",          1.f,  3, 0.65f, 2300.f, 0,  0.f },
 } };
 
 const char* stopNames[] = { "BORDONE 16'", "PRINCIPALE 8'", "FLAUTO TAPPATO 8'", "VOCE UMANA 8'", "OTTAVA 4'", "FLAUTO IN VIII 4'",
@@ -207,8 +209,8 @@ void Organ::configurePipe (Pipe& pp, int r, int k)
     const auto& d = rankTable[(size_t) r];
     const uint32_t h = hash ((uint32_t) r + 11u, (uint32_t) k + 3u);
     const double key = (double) std::clamp (p.tuneA, 400.f, 480.f) * std::pow (2.0, (k - 69 + temperamentCents (p.temperament, k % 12) / 100.0) / 12.0);
-    double f = key * d.ratio * std::pow (2.0, (rand01 (h) - 0.5) * 1.0 / 1200.0);        // +-0.5 cent da canna a canna
-    if (d.beat > 0) f += 3.5 * std::sqrt (f / 261.6);                                          // voce umana: battimento crescente
+    double f = key * d.ratio * std::pow (2.0, (rand01 (h) - 0.5) * 2.4 / 1200.0);        // +-1,2 cent da canna a canna: interferenze lente fra le file
+    if (d.beat > 0) f += (1.6 + 0.8 * rand01 (hash (h, 5))) * std::sqrt (f / 261.6);       // voce umana: battimento lento, ~2 Hz al DO centrale
     while (f > d.fTop) f *= 0.5;
     while (f < 16.0) f *= 2.0;
     pp.f = (float) f;
@@ -220,17 +222,32 @@ void Organ::configurePipe (Pipe& pp, int r, int k)
     double hm, gr, jr, bias, rad, air, margin, sign = 1;
     switch (d.kind)
     {
-        case 0:  hm = 16.; gr = 0.92; jr = 0.42; bias = 0.60; rad = 0.88; air = 0.15; margin = 4.0; break;   // principale
-        case 1:  hm = 6.0; gr = 0.93; jr = 0.47; bias = 0.25; rad = 0.65; air = 0.45; margin = 3.6; break;   // flauto aperto
-        case 2:  hm = 5.0; gr = 0.93; jr = 0.50; bias = 0.15; rad = 0.60; air = 0.25; margin = 3.4; sign = -1; break;  // tappato
-        default: hm = 14.; gr = 0.72;  jr = 0.0;  bias = 0.0;  rad = 0.97; air = 0.0;  margin = 1.0; break;   // ancia
+        case 0:  hm = 10.; gr = 0.92; jr = 0.42; bias = 0.80; rad = 0.88; air = 0.15; margin = 1.30; break;   // principale
+        case 1:  hm = 6.0; gr = 0.93; jr = 0.45; bias = 0.60; rad = 0.65; air = 0.45; margin = 1.30; break;   // flauto aperto
+        case 2:  hm = 5.0; gr = 0.93; jr = 0.50; bias = 0.15; rad = 0.60; air = 0.25; margin = 2.00; sign = -1; break;  // tappato
+        default: hm = 10.; gr = 0.84;  jr = 0.0;  bias = 0.0;  rad = 0.97; air = 0.0;  margin = 1.0; break;   // ancia
     }
+    // regime morbido (getto che oscilla attorno al labbro, non un'onda quadra) e innesco forte all'attacco;
+    // alla bocca irradia anche il flusso del getto: sono le armoniche pari del suono flautato
+    const double mouthTable[] = { 1.6, 1.2, 0.15, 0.0 }, boostTable[] = { 3.0, 3.0, 2.5, 0.0 };
+    double mouthMix = mouthTable[d.kind], boost = boostTable[d.kind], bigBoost = 1.0;
+#ifdef TDC_TUNING   // solo per provare regolazioni dalla riga di comando, mai nel plugin
+    if (const char* e = std::getenv (d.kind == 0 ? "TDC_P0" : (d.kind == 1 ? "TDC_P1" : (d.kind == 2 ? "TDC_P2" : "TDC_PX"))))
+        std::sscanf (e, "%lf,%lf,%lf,%lf,%lf,%lf", &bias, &margin, &jr, &hm, &mouthMix, &boost);
+#endif
     bias += 0.05 * (rand01 (hash (h, 1)) - 0.5);
+    if (d.kind <= 1)
+    {
+        // canne piccole aperte: piu' vento al piede, altrimenti nell'ultima ottava non parlano
+        const double small = d.kind == 0 ? std::clamp (std::log2 (f / 2500.0) / 1.8, 0.0, 1.0)
+                                         : std::clamp (std::log2 (f / 5000.0) / 0.85, 0.0, 1.0);
+        margin *= 1.0 + 1.6 * small;
+    }
     if (d.kind < 3)
     {
         // canne grandi: bocca larga e piu' perdite, il getto le accende in pochi periodi
         const double big = std::clamp (std::log2 (260.0 / f) / 4.0, 0.0, 1.0);
-        margin *= 1.0 + (d.kind == 0 ? 1.1 : 0.9) * big + (f < 45.0 ? 0.8 * (45.0 - f) / 29.0 : 0.0);
+        bigBoost = 1.0 + 1.5 * big + (f < 45.0 ? 1.0 * (45.0 - f) / 29.0 : 0.0);   // le canne grandi si innescano con piu' spinta
         gr -= 0.07 * big;
         // come fa l'intonatore sulle canne grandi: getto piu' lento (meno ottava) e modi alti piu' smorzati
         jr += (0.5 - jr) * big;
@@ -268,6 +285,11 @@ void Organ::configurePipe (Pipe& pp, int r, int k)
 
     const double sech = 1.0 / std::cosh (bias);
     pp.jetA = (float) jetA; pp.dcA = (float) dcA;
+    pp.boost = (float) (boost * bigBoost);
+    pp.envRel = (float) std::exp (-1.0 / (2.0 * T));
+    pp.invTarget = (float) (1.0 / (0.8 * 1.1 * margin / (3.0 * std::pow (1.0 / std::cosh (bias), 2.0))));   // ~80% dell'ampiezza a regime
+    pp.kickDecay = (float) std::exp (-1.0 / std::clamp (30.0 * T, 0.03 * fsi, 0.5 * fsi));   // ~30 periodi
+    pp.mouthMix = (float) (mouthMix * margin / (3.0 * std::pow (1.0 / std::cosh (bias), 2.0)));
     pp.sign = (float) sign; pp.gr = (float) gr; pp.lpA = (float) a; pp.eta = (float) eta; pp.K = K;
     pp.period = (float) T; pp.jr = (float) jr; pp.jetDelay = (float) tau;
     pp.jetGain = 3.f;
@@ -401,6 +423,9 @@ float Organ::renderPipe (Pipe& pp, float vt, float airAmt, float chiffAmt, float
     const int jdi = (int) jd;
     const float jdf = jd - (float) jdi;
 
+    float jetFlow = 0, kick = pp.kick, shimmer = 1.f;
+    const float mouthMix = pp.mouthMix, boost = pp.boost, kickDecay = pp.kickDecay, envRel = pp.envRel, invTarget = pp.invTarget;
+    float yEnv = pp.yEnv;
     for (int i = 0; i < n; ++i)
     {
         valve += (vt - valve) * rate;
@@ -423,32 +448,40 @@ float Organ::renderPipe (Pipe& pp, float vt, float airAmt, float chiffAmt, float
             jlp += jb1 * (jet[r0] + jdf * (jet[r1] - jet[r0]) - jlp);
             const float jv = jlp;
             if (++jw >= MJ) jw = 0;
-            in += drive * P * (fastTanh (J * jv + bias) - biasT);
+            jetFlow = P * (fastTanh (J * jv + bias) - biasT);
+            // innesco: spinta alta finche' l'oscillazione non arriva al suo livello, poi il getto si aggancia
+            yEnv = std::max (std::abs (y), yEnv * envRel);
+            const float hook = std::max (0.f, 1.f - yEnv * invTarget);
+            in += drive * (1.f + boost * kick * hook) * jetFlow;
+            kick *= kickDecay;
             in += white (rng) * onsetN * chiff * valve;      // turbolenza all'apertura del ventilabro
             chiff *= chiffDecay;
         }
         else
         {
             // ancia battente: soffio con chiusura brusca, apertura piu' breve con piu' vento
-            ph += pp.reedInc; if (ph >= 1.f) ph -= 1.f;
+            // la lamina non batte mai due volte uguale: piccole irregolarita' di periodo e d'ampiezza
+            ph += pp.reedInc * (1.f + 0.0012f * white (rng)); if (ph >= 1.f) { ph -= 1.f; shimmer = 1.f + 0.04f * white (rng); }
             const float oq = std::clamp (0.78f - 0.22f * P, 0.4f, 0.8f);
-            const float tp = 0.80f * oq;
+            const float tp = 0.66f * oq;
             float s = 0;
             if (ph < tp) s = 0.5f - 0.5f * std::cos ((float) pi * ph / tp);
             else if (ph < oq) s = std::cos (0.5f * (float) pi * (ph - tp) / (oq - tp));
-            in += drive * P * s;
+            in += drive * P * s * shimmer;
         }
         bore[w] = in;
         if (++w >= M) w = 0;
-        const float o1 = y - rad * yPrev;              // irraggiamento dalla bocca o dal padiglione
+        // alla bocca irradia anche il flusso del getto, sbilanciato sul labbro: e' li' che nascono le armoniche pari
+        const float mouth = y + mouthMix * jetFlow;
+        const float o1 = mouth - rad * yPrev;          // irraggiamento dalla bocca o dal padiglione
         const float o = (o1 - rad2 * oPrev) * out;     // canne strette: bocca piu' brillante
-        yPrev = y; oPrev = o1;
+        yPrev = mouth; oPrev = o1;
         L[i] += o * gL;
         R[i] += o * gR;
         peak = std::max (peak, std::abs (y));
     }
     if (chiff < 1e-5f) chiff = 0.f;
-    pp.w = w; pp.jw = jw; pp.ax = ax; pp.ay = ay; pp.lp = lp; pp.yPrev = yPrev; pp.oPrev = oPrev; pp.jlp = jlp; pp.pPrev = pPrev; pp.ydc = ydc; pp.valve = valve; pp.chiffEnv = chiff; pp.phase = ph; pp.rng = rng;
+    pp.w = w; pp.jw = jw; pp.ax = ax; pp.ay = ay; pp.lp = lp; pp.yPrev = yPrev; pp.oPrev = oPrev; pp.jlp = jlp; pp.pPrev = pPrev; pp.ydc = ydc; pp.kick = kick < 1e-5f ? 0.f : kick; pp.yEnv = yEnv; pp.valve = valve; pp.chiffEnv = chiff; pp.phase = ph; pp.rng = rng;
     return peak;
 }
 
@@ -506,7 +539,7 @@ void Organ::render (float* left, float* right, int nTotal)
                     pp.active = true;
                     pp.phase = 0;
                 }
-                if (want && pp.valve < 0.3f && pp.chiffEnv < 0.05f) pp.chiffEnv = 1.f;   // nuova nota: spunto
+                if (want && pp.valve < 0.3f && pp.chiffEnv < 0.05f) { pp.chiffEnv = 1.f; pp.kick = 1.f; pp.yEnv = 0.f; }   // nuova nota: spunto e innesco
                 const float pos = std::clamp (pp.pos * p.width, -1.f, 1.f);
                 const float gL = std::cos ((pos + 1.f) * 0.25f * (float) pi), gR = std::sin ((pos + 1.f) * 0.25f * (float) pi);
                 const float pk = renderPipe (pp, want ? 1.f : 0.f, airAmt, chiffAmt, gL, gR, ni, iL.data(), iR.data());

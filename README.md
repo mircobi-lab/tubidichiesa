@@ -16,7 +16,7 @@ all'organo, con il codice scritto da zero (da CHIMERA non è stato copiato codic
 | polmoni, pressione sottoglottica | mantice comune a tutte le canne, che cede con i grandi accordi e oscilla un poco quando il vento riparte |
 | corde vocali (sorgente) | getto d'aria sul labbro della canna, con il suo tempo di volo, oppure ancia battente per la Tromba |
 | tratto vocale (risonatore) | il corpo della canna, una guida d'onda con perdite: aperta o tappata (solo armoniche dispari) |
-| labbra, irraggiamento | bocca della canna o padiglione dell'ancia |
+| labbra, irraggiamento | bocca della canna o padiglione dell'ancia; dalla bocca irradia anche il flusso del getto, che batte sul labbro un po' fuori centro: da li' vengono le armoniche pari del suono flautato |
 | controllore del tono sulla tensione | ogni canna è accordata sulla fase reale dell'anello getto-canna, poi rifinita con una tabella di regolazione misurata |
 | interfaccia animata dallo stato del motore | la facciata del pannello mostra le canne che suonano e il manometro del vento |
 
@@ -29,7 +29,7 @@ Undici registri, tredici file di canne. I nomi e i piedi seguono la tradizione i
 | Bordone 16' | tappate | un'ottava sotto |
 | Principale 8' | principale | il fondo dell'organo |
 | Flauto tappato 8' | tappate | quasi solo armoniche dispari |
-| Voce umana 8' | principale accordato crescente | solo nei soprani (dal DO centrale), batte col Principale |
+| Voce umana 8' | principale accordato crescente | solo nei soprani (dal DO centrale), batte lentamente col Principale (circa 2 Hz al DO centrale) |
 | Ottava 4' | principale | |
 | Flauto in VIII 4' | flauto aperto | |
 | Flauto in XII | flauto aperto | quinta giusta sopra l'ottava (2 2/3') |
@@ -48,8 +48,13 @@ Suonano tutti i 128 tasti MIDI, da DO-1 a SOL9. Dove una canna vera non può esi
 - in basso nessuna canna scende sotto i 16 Hz (la misura di un 32'): sotto, la fila riprende un'ottava sopra;
 - in alto le file tornano indietro di un'ottava sopra i 9 kHz, le file del ripieno sopra i 5,3 kHz, la Tromba sopra i 2,3 kHz.
 
-Le canne più grandi parlano lentamente, come quelle vere: un DO di 8' (65 Hz) impiega circa 0,3-0,4 secondi, le canne da
-16-30 Hz quasi un secondo; dal DO centrale in su l'attacco è rapido.
+Il getto ha un innesco: all'attacco spinge forte finche' la canna non arriva al suo livello, poi si assesta su un regime
+morbido. Cosi' le canne parlano in fretta ma a regime non diventano un'onda quadra (che suonerebbe come un'ancia o una
+fisarmonica). Da canna a canna c'e' uno scarto d'intonazione di +-1,2 cent, come negli organi veri: negli accordi e nel
+ripieno le armoniche delle file interferiscono lentamente fra loro.
+
+Le canne più grandi parlano lentamente, come quelle vere: un DO di 8' (65 Hz) impiega circa 0,3 secondi, il DO3 circa 0,2,
+il DO centrale circa 0,1; le canne da 16-30 Hz circa mezzo secondo.
 
 ## Comandi
 
@@ -74,9 +79,10 @@ modulazione aggiunge tremolo, CC 11 è la cassa espressiva, CC 120/123 spengono 
 `tdc_render test 48000` suona ogni registro su ogni tasto e misura intonazione, livello e stabilità. Risultato a 48 kHz
 e 44,1 kHz su tutti i 128 tasti:
 
-- errore medio d'intonazione fra 0,3 e 0,7 cent a seconda del registro, peggiore sotto i 4,5 cent;
+- errore medio d'intonazione fra 0,1 e 0,5 cent a seconda del registro, peggiore sotto i 3,2 cent
+  (in piu' c'e' lo scarto voluto di +-1,2 cent da canna a canna);
 - nessuna canna instabile dopo 2 secondi, nessun valore non valido;
-- tutti i registri con 10 note tenute (125 canne): circa l'11% di un core di uno Xeon a 2,1 GHz.
+- tutti i registri con 10 note tenute (125 canne): circa il 13% di un core di uno Xeon a 2,1 GHz.
 
 I temperamenti sono calcolati dal giro delle quinte e coincidono con le tabelle pubblicate: Vallotti come la tabella di
 [Wikipedia](https://en.wikipedia.org/wiki/Vallotti_temperament) (LA = 0), Kirnberger III entro l'arrotondamento della
