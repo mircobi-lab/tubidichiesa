@@ -59,6 +59,8 @@ static Params base()
 
 static int test (int sr)
 {
+    for (int r = 0; r < numRanks; ++r)
+        if (ranks()[(size_t) r].ratio <= 0 || ranks()[(size_t) r].fTop <= 0) { std::printf ("fila %d vuota nella tabella\n", r); return 99; }
     std::printf ("frequenza ospite %d Hz\n", sr);
     int bad = 0;
     for (int s = 0; s < numStops; ++s)
@@ -76,7 +78,7 @@ static int test (int sr)
             o.setParams (p);
             std::vector<float> L ((size_t) sr * 3), R ((size_t) sr * 3);
             o.render (L.data(), R.data(), 16);   // configura
-            o.noteOn (key);
+            o.noteOn (key, ranks()[(size_t) rank].division);
             o.render (L.data(), R.data(), sr * 3);
             float pk = 0;
             double e1 = 0, e2 = 0;
@@ -135,6 +137,27 @@ static int demo (const char* path)
     play (d, { 41, 53, 60, 65, 69, 72 }, 3.0, 3.0);
     Params e = p; e.stops[tromba8] = true;
     play (e, { 60 }, 1.0, 0.3); play (e, { 64 }, 1.0, 0.3); play (e, { 67 }, 1.5, 2.0);
+    // pedale sotto il ripieno: contrabbasso, ottava di basso e trombone; poi pedale solo col subbasso
+    auto playPed = [&] (Params pp, std::initializer_list<int> keys, std::initializer_list<int> ped, double sec, double gap)
+    {
+        o.setParams (pp);
+        for (int k : keys) o.noteOn (k);
+        for (int k : ped) o.noteOn (k, pedale);
+        std::vector<float> l ((size_t) (sec * sr)), r ((size_t) (sec * sr));
+        o.render (l.data(), r.data(), (int) l.size());
+        for (int k : keys) o.noteOff (k);
+        for (int k : ped) o.noteOff (k, pedale);
+        std::vector<float> l2 ((size_t) (gap * sr)), r2 ((size_t) (gap * sr));
+        o.render (l2.data(), r2.data(), (int) l2.size());
+        L.insert (L.end(), l.begin(), l.end()); L.insert (L.end(), l2.begin(), l2.end());
+        R.insert (R.end(), r.begin(), r.end()); R.insert (R.end(), r2.begin(), r2.end());
+    };
+    Params f = d; f.stops[tromba8] = false; f.stops[contrabbasso16] = f.stops[ottavaBasso8] = f.stops[trombone8] = true;
+    playPed (f, { 55, 60, 64, 67 }, { 36 }, 3.0, 0.2);
+    playPed (f, { 53, 60, 65, 69 }, { 29 }, 3.0, 2.5);
+    Params g = b; g.stops[subbasso16] = true;
+    playPed (g, { 67, 71, 74 }, { 31 }, 2.5, 0.2);
+    playPed (g, { 64, 67, 72 }, { 24 }, 3.0, 3.0);
     writeWav (path, L, R, sr);
     float pk = 0; for (auto v : L) pk = std::max (pk, std::abs (v));
     std::printf ("scritto %s, %.1f s, picco %.3f\n", path, L.size() / (double) sr, pk);
@@ -189,12 +212,13 @@ static int cpu()
     Params p; for (int s = 0; s < numStops; ++s) p.stops[(size_t) s] = true;
     o.setParams (p);
     for (int k : { 36, 43, 48, 52, 55, 60, 64, 67, 72, 76 }) o.noteOn (k);
+    o.noteOn (24, pedale); o.noteOn (36, pedale);
     std::vector<float> L (512), R (512);
     const int blocks = sr * 5 / 512;
     auto t0 = std::chrono::steady_clock::now();
     for (int b = 0; b < blocks; ++b) o.render (L.data(), R.data(), 512);
     const double el = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
-    std::printf ("tutti i registri, 10 note (%d canne): %.1f%% di un core\n", o.pipesSpeaking.load(), 100.0 * el / 5.0);
+    std::printf ("tutti i registri, 10 note e 2 pedali (%d canne): %.1f%% di un core\n", o.pipesSpeaking.load(), 100.0 * el / 5.0);
     return 0;
 }
 

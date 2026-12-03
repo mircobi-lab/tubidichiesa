@@ -13,7 +13,7 @@ public:
     void refresh();
 private:
     tdc::Organ& organ;
-    std::array<float, tdc::Organ::numKeys> shown {};
+    std::array<float, tdc::Organ::numKeys> shown {}, shownPed {};
     float wind = 1.f;
     int speaking = 0;
 };
@@ -39,11 +39,24 @@ private:
     void timerCallback() override;
     Knob& knob (const char* id, const juce::String& label);
     void refreshPresets();
+    void refreshSoundFont();
+    juce::TextButton* stopButton (juce::OwnedArray<juce::TextButton>&, const char* id, const juce::String& text, const char* led);
 
     TubiDiChiesaProcessor& proc;
     mbstudio::ui::HardwareLookAndFeel lnf;
 
-    juce::OwnedArray<juce::TextButton> stopButtons;
+    juce::OwnedArray<juce::TextButton> stopButtons, pedalButtons;
+    juce::ComboBox pedChannelBox, splitBox;
+    std::unique_ptr<APVTS::ComboBoxAttachment> pedChannelAttach, splitAttach;
+    juce::TextButton sfOnButton { "SOUNDFONT" }, sfLoadButton { "CARICA" }, sfClearButton { "TOGLI" };
+    juce::ComboBox sfManBox, sfPedBox, sfOctBox;
+    juce::Slider sfLevel { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
+    std::unique_ptr<APVTS::ButtonAttachment> sfOnAttach;
+    std::unique_ptr<APVTS::ComboBoxAttachment> sfOctAttach;
+    std::unique_ptr<APVTS::SliderAttachment> sfLevelAttach;
+    juce::String sfName, sfError;
+    juce::File sfShownFile;
+    juce::MidiKeyboardComponent pedalKeyboard;
     juce::OwnedArray<APVTS::ButtonAttachment> stopAttach;
     juce::OwnedArray<Knob> knobs;
     std::vector<Section> sections;
@@ -58,7 +71,7 @@ private:
     mbstudio::midi::MidiControls midiButtons;
     mbstudio::midi::MidiLearnOverlay midiOverlay;
 
-    juce::Rectangle<int> header, stopsArea, facadeArea, knobsArea;
+    juce::Rectangle<int> header, stopsArea, facadeArea, knobsArea, pedalArea, sfArea, pedalKeysArea;
     int panicFlash = 0;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TubiDiChiesaEditor)

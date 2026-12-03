@@ -7,7 +7,7 @@ using namespace tdc;
 
 namespace
 {
-constexpr int W = 1320, H = 640;
+constexpr int W = 1320, H = 760;
 juce::String u8 (const char* s) { return juce::String::fromUTF8 (s); }
 }
 
@@ -17,9 +17,13 @@ void Facade::refresh()
     bool changed = false;
     for (int k = 0; k < Organ::numKeys; ++k)
     {
-        const float target = organ.keyLevel[(size_t) k].load();
-        const float v = shown[(size_t) k] + (target - shown[(size_t) k]) * (target > shown[(size_t) k] ? 0.6f : 0.25f);
-        if (std::abs (v - shown[(size_t) k]) > 0.004f) { shown[(size_t) k] = v; changed = true; }
+        for (int d = 0; d < 2; ++d)
+        {
+            auto& arr = d == 0 ? shown : shownPed;
+            const float target = (d == 0 ? organ.keyLevel : organ.pedalLevel)[(size_t) k].load();
+            const float v = arr[(size_t) k] + (target - arr[(size_t) k]) * (target > arr[(size_t) k] ? 0.6f : 0.25f);
+            if (std::abs (v - arr[(size_t) k]) > 0.004f) { arr[(size_t) k] = v; changed = true; }
+        }
     }
     const float w = organ.windShown.load();
     if (std::abs (w - wind) > 0.002f) { wind = w; changed = true; }
@@ -63,7 +67,7 @@ void Facade::paint (juce::Graphics& g)
 
     // canne: altezza secondo la lunghezza della canna del principale (piu' lunga a sinistra), facciata in due campate
     g.setColour (C::printDim);
-    g.drawText ("FACCIATA  -  128 TASTI, CANNE ACCESE MENTRE SUONANO", in.removeFromTop (14.f), juce::Justification::centredLeft);
+    g.drawText ("FACCIATA  -  VERDE MANUALE, BLU PEDALE", in.removeFromTop (14.f), juce::Justification::centredLeft);
     in.removeFromTop (6.f);
     const float base = in.getBottom() - 4.f;
     const float top = in.getY() + 12.f;
@@ -84,6 +88,14 @@ void Facade::paint (juce::Graphics& g)
             g.fillRect (body.expanded (pw * 0.6f, 2.f));
             g.setColour (C::ledGreen.withAlpha (0.35f + 0.65f * lv));
             g.fillRect (body);
+        }
+        const float pv = shownPed[(size_t) k];   // canne del pedale: in blu
+        if (pv > 0.01f)
+        {
+            g.setColour (C::ledBlue.withAlpha (0.18f * pv));
+            g.fillRect (body.expanded (pw * 0.6f, 2.f));
+            g.setColour (C::ledBlue.withAlpha (0.35f + 0.65f * pv));
+            g.fillRect (body.withTrimmedTop (body.getHeight() * 0.5f * (1.f - pv)));
         }
         // bocca
         g.setColour (juce::Colour (0xff050506));
@@ -108,25 +120,77 @@ TubiDiChiesaEditor::Knob& TubiDiChiesaEditor::knob (const char* id, const juce::
     return *k;
 }
 
+juce::TextButton* TubiDiChiesaEditor::stopButton (juce::OwnedArray<juce::TextButton>& arr, const char* id, const juce::String& text, const char* led)
+{
+    auto* b = arr.add (new juce::TextButton (text));
+    b->setClickingTogglesState (true);
+    b->getProperties().set ("ledColour", led);
+    addAndMakeVisible (b);
+    stopAttach.add (ui::attach<APVTS::ButtonAttachment> (proc.params, id, *b).release());
+    mbstudio::midi::tag (*b, id);
+    return b;
+}
+
 TubiDiChiesaEditor::TubiDiChiesaEditor (TubiDiChiesaProcessor& p)
     : AudioProcessorEditor (p), proc (p), facade (p.organ),
       keyboard (p.keyboardState, juce::MidiKeyboardComponent::horizontalKeyboard),
+      pedalKeyboard (p.pedalKeyboardState, juce::MidiKeyboardComponent::horizontalKeyboard),
       midiButtons (p.midiMap), midiOverlay (p.midiMap)
 {
     setLookAndFeel (&lnf);
 
     // registri: tiranti come tasti in gomma col LED
-    for (int s = 0; s <= numStops; ++s)
+    for (int s = 0; s < firstPedalStop; ++s)
+        stopButton (stopButtons, stopIds[s], u8 (stopName (s)), s == tromba8 ? "ffff3b30" : "ff3ee05c");
+    stopButton (stopButtons, "tremolo", "TREMOLO", "ffffb020");
+    for (int s = firstPedalStop; s < numStops; ++s)
+        stopButton (pedalButtons, stopIds[s], u8 (stopName (s)), s == trombone8 ? "ffff3b30" : "ff3d8bff");
+    stopButton (pedalButtons, "tirapedale", "TIRA PEDALE", "ffffb020");
+    auto fillChoice = [this] (juce::ComboBox& box, const char* id)
     {
-        const bool trem = s == numStops;
-        auto* b = stopButtons.add (new juce::TextButton (trem ? juce::String ("TREMOLO") : u8 (stopName (s))));
-        b->setClickingTogglesState (true);
-        b->getProperties().set ("ledColour", trem ? "ffffb020" : (s == tromba8 ? "ffff3b30" : "ff3ee05c"));
-        addAndMakeVisible (b);
-        const char* id = trem ? "tremolo" : stopIds[s];
-        stopAttach.add (ui::attach<APVTS::ButtonAttachment> (proc.params, id, *b).release());
-        mbstudio::midi::tag (*b, id);
-    }
+        if (auto* par = dynamic_cast<juce::AudioParameterChoice*> (proc.params.getParameter (id))) box.addItemList (par->choices, 1);
+        addAndMakeVisible (box);
+        mbstudio::midi::tag (box, id);
+    };
+    fillChoice (pedChannelBox, "pedalecanale");
+    pedChannelAttach = ui::attach<APVTS::ComboBoxAttachment> (proc.params, "pedalecanale", pedChannelBox);
+    fillChoice (splitBox, "pedalesplit");
+    splitAttach = ui::attach<APVTS::ComboBoxAttachment> (proc.params, "pedalesplit", splitBox);
+
+    // SoundFont
+    sfOnButton.setClickingTogglesState (true);
+    sfOnButton.getProperties().set ("ledColour", "ff3d8bff");
+    addAndMakeVisible (sfOnButton);
+    sfOnAttach = ui::attach<APVTS::ButtonAttachment> (proc.params, "sfattivo", sfOnButton);
+    mbstudio::midi::tag (sfOnButton, "sfattivo");
+    fillChoice (sfOctBox, "sfottava");
+    sfOctAttach = ui::attach<APVTS::ComboBoxAttachment> (proc.params, "sfottava", sfOctBox);
+    sfOctBox.setTitle ("SoundFont ottava");
+    addAndMakeVisible (sfLevel);
+    sfLevel.setTitle ("SoundFont livello");
+    sfLevelAttach = ui::attach<APVTS::SliderAttachment> (proc.params, "sflivello", sfLevel);
+    mbstudio::midi::tag (sfLevel, "sflivello");
+    for (auto* b : { &sfManBox, &sfPedBox }) addAndMakeVisible (*b);
+    sfManBox.setTitle ("SoundFont preset manuale");
+    sfPedBox.setTitle ("SoundFont preset pedale");
+    sfManBox.onChange = [this] { if (sfManBox.getSelectedId() > 0) proc.soundFont.setPreset (0, sfManBox.getSelectedId() - 2); };
+    sfPedBox.onChange = [this] { if (sfPedBox.getSelectedId() > 0) proc.soundFont.setPreset (1, sfPedBox.getSelectedId() - 2); };
+    for (auto* b : { &sfLoadButton, &sfClearButton }) addAndMakeVisible (*b);
+    sfLoadButton.setTitle ("Carica una SoundFont");
+    sfLoadButton.onClick = [this]
+    {
+        chooser = std::make_unique<juce::FileChooser> ("Carica SoundFont", proc.soundFont.currentFile().existsAsFile() ? proc.soundFont.currentFile()
+                                                       : juce::File::getSpecialLocation (juce::File::userHomeDirectory), "*.sf2;*.sf3");
+        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this] (const juce::FileChooser& fc)
+        {
+            if (! fc.getResult().existsAsFile()) return;
+            juce::String err;
+            sfError = proc.loadSoundFont (fc.getResult(), err) ? juce::String() : err;
+            refreshSoundFont();
+            repaint();
+        });
+    };
+    sfClearButton.onClick = [this] { proc.clearSoundFont(); sfError.clear(); refreshSoundFont(); repaint(); };
 
     sections.push_back ({ "MANTICE", { &knob ("vento", "PRESSIONE").s, &knob ("ventovivo", "VENTO VIVO").s }, 180, {} });
     sections.push_back ({ "TREMOLO", { &knob ("tremvel", u8 ("VELOCITÀ")).s, &knob ("tremprof", u8 ("PROFONDITÀ")).s }, 180, {} });
@@ -173,6 +237,17 @@ TubiDiChiesaEditor::TubiDiChiesaEditor (TubiDiChiesaProcessor& p)
     keyboard.setColour (juce::MidiKeyboardComponent::keyDownOverlayColourId, C::ledGreen.withAlpha (0.6f));
     keyboard.setColour (juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId, C::ledBlue.withAlpha (0.25f));
     addAndMakeVisible (keyboard);
+    // pedaliera: 32 tasti da DO1 a SOL3, come le pedaliere da organo (dal MIDI suonano tutti i 128)
+    pedalKeyboard.setAvailableRange (24, 55);
+    pedalKeyboard.setOctaveForMiddleC (4);
+    pedalKeyboard.setMidiChannel (proc.pedalChannel());
+    pedalKeyboard.setMidiChannelsToDisplay (1 << (proc.pedalChannel() - 1));
+    keyboard.setMidiChannel (proc.pedalChannel() == 1 ? 2 : 1);
+    keyboard.setMidiChannelsToDisplay (0xffff & ~(1 << (proc.pedalChannel() - 1)));
+    pedalKeyboard.setColour (juce::MidiKeyboardComponent::keyDownOverlayColourId, C::ledBlue.withAlpha (0.6f));
+    pedalKeyboard.setColour (juce::MidiKeyboardComponent::mouseOverKeyOverlayColourId, C::ledBlue.withAlpha (0.25f));
+    addAndMakeVisible (pedalKeyboard);
+    refreshSoundFont();
 
     addAndMakeVisible (midiOverlay);     // per ultimo: sopra a tutto
     refreshPresets();
@@ -193,8 +268,37 @@ void TubiDiChiesaEditor::refreshPresets()
     presetBox.setSelectedId (proc.getCurrentProgram() + 1, juce::dontSendNotification);
 }
 
+void TubiDiChiesaEditor::refreshSoundFont()
+{
+    const auto list = proc.soundFont.presets();
+    sfShownFile = proc.soundFont.currentFile();
+    sfName = proc.soundFont.isLoaded() ? sfShownFile.getFileName() : juce::String ("NESSUN FILE");
+    for (int d = 0; d < 2; ++d)
+    {
+        auto& box = d == 0 ? sfManBox : sfPedBox;
+        box.clear (juce::dontSendNotification);
+        box.addItem (d == 0 ? "MANUALE: SPENTO" : "PEDALE: SPENTO", 1);
+        for (size_t i = 0; i < list.size(); ++i)
+            box.addItem (juce::String (list[i].bank).paddedLeft ('0', 3) + ":" + juce::String (list[i].number).paddedLeft ('0', 3) + "  " + list[i].name, (int) i + 2);
+        box.setSelectedId (proc.soundFont.preset (d) + 2, juce::dontSendNotification);
+        box.setEnabled (! list.empty());
+    }
+    sfClearButton.setEnabled (proc.soundFont.isLoaded());
+}
+
 void TubiDiChiesaEditor::timerCallback()
 {
+    if (proc.soundFont.currentFile() != sfShownFile) refreshSoundFont();
+    if (pedalKeyboard.getMidiChannel() != proc.pedalChannel())
+    {
+        // ogni tastiera a schermo mostra solo le note della sua divisione
+        const int ch = proc.pedalChannel();
+        pedalKeyboard.setMidiChannel (ch);
+        pedalKeyboard.setMidiChannelsToDisplay (1 << (ch - 1));
+        keyboard.setMidiChannel (ch == 1 ? 2 : 1);
+        keyboard.setMidiChannelsToDisplay (0xffff & ~(1 << (ch - 1)));
+        repaint();
+    }
     if (presetBox.getSelectedId() != proc.getCurrentProgram() + 1) refreshPresets();
     if (panicFlash > 0) { --panicFlash; panicButton.setToggleState (panicFlash > 0, juce::dontSendNotification); }
     facade.refresh();
@@ -215,12 +319,23 @@ void TubiDiChiesaEditor::resized()
         prevButton.setBounds (h.removeFromRight (30).withSizeKeepingCentre (30, 30));
     }
     r.removeFromTop (10);
-    keyboard.setBounds (r.removeFromBottom (92));
+    // in basso: pedaliera e tastiera
+    {
+        auto pk = r.removeFromBottom (54);
+        const int whiteKeys = 19;                       // DO1-SOL3
+        const int pw = 600;
+        pedalKeysArea = pk.withSizeKeepingCentre (pw, pk.getHeight());
+        pedalKeyboard.setBounds (pedalKeysArea);
+        pedalKeyboard.setKeyWidth ((float) pw / whiteKeys);
+        r.removeFromBottom (8);
+    }
+    keyboard.setBounds (r.removeFromBottom (84));
     keyboard.setKeyWidth ((float) keyboard.getWidth() / 75.f);     // 75 tasti bianchi: tutta l'estensione MIDI
     r.removeFromBottom (12);
 
+    const int leftW = 6 * 134 + 5 * 8;
     auto top = r.removeFromTop (226);
-    stopsArea = top.removeFromLeft (6 * 134 + 5 * 8);
+    stopsArea = top.removeFromLeft (leftW);
     top.removeFromLeft (16);
     facadeArea = top;
     facade.setBounds (facadeArea.withTrimmedTop (28));
@@ -234,7 +349,35 @@ void TubiDiChiesaEditor::resized()
         }
     }
 
-    r.removeFromTop (14);
+    r.removeFromTop (10);
+    auto mid = r.removeFromTop (112);
+    pedalArea = mid.removeFromLeft (leftW);
+    mid.removeFromLeft (16);
+    sfArea = mid;
+    {
+        auto a = pedalArea.withTrimmedTop (34);
+        const int bw = 124, bh = 44, gap = 8;
+        for (int i = 0; i < pedalButtons.size(); ++i)
+            pedalButtons[i]->setBounds (a.getX() + i * (bw + gap), a.getY(), bw, bh);
+        const int cx = a.getX() + 5 * (bw + gap) + 10;
+        pedChannelBox.setBounds (cx, a.getY() + 16, 70, 28);
+        splitBox.setBounds (cx + 82, a.getY() + 16, a.getRight() - (cx + 82), 28);
+    }
+    {
+        auto a = sfArea.withTrimmedTop (34);
+        auto row1 = a.removeFromTop (28);
+        sfOnButton.setBounds (row1.removeFromLeft (118)); row1.removeFromLeft (8);
+        sfLoadButton.setBounds (row1.removeFromLeft (80)); row1.removeFromLeft (6);
+        sfClearButton.setBounds (row1.removeFromLeft (66));
+        a.removeFromTop (20);
+        auto row2 = a.removeFromTop (28);
+        sfManBox.setBounds (row2.removeFromLeft (140)); row2.removeFromLeft (6);
+        sfPedBox.setBounds (row2.removeFromLeft (140)); row2.removeFromLeft (6);
+        sfOctBox.setBounds (row2.removeFromLeft (52)); row2.removeFromLeft (6);
+        sfLevel.setBounds (row2);
+    }
+
+    r.removeFromTop (10);
     knobsArea = r;
     int x = r.getX();
     for (auto& s : sections)
@@ -267,8 +410,33 @@ void TubiDiChiesaEditor::paint (juce::Graphics& g)
         ui::paintEngravedLine (g, { (float) area.getX(), (float) area.getY() + 2.f }, { (float) area.getRight(), (float) area.getY() + 2.f });
         ui::paintChip (g, juce::Rectangle<float> ((float) area.getX(), (float) area.getY() + 8.f, ui::chipWidth (t, 18.f), 18.f), t);
     };
-    chipAt (stopsArea, "REGISTRI");
+    chipAt (stopsArea, "MANUALE");
     chipAt (facadeArea, "MANTICE E CANNE");
+    chipAt (pedalArea, "PEDALE");
+    chipAt (sfArea, "SOUNDFONT");
+    {
+        g.setFont (ui::Fonts::label (11.f));
+        g.setColour (C::printDim);
+        for (int i = 0; i < pedalButtons.size(); ++i)
+        {
+            auto b = pedalButtons[i]->getBounds();
+            const char* tags[] = { "PRINCIPALE", "CANNE TAPPATE", "PRINCIPALE", "ANCIA", "MANUALE AL PEDALE" };
+            g.drawText (tags[juce::jmin (i, 4)], b.withY (b.getBottom() + 3).withHeight (14), juce::Justification::centred);
+        }
+        g.drawText ("CANALE MIDI", pedChannelBox.getBounds().withY (pedChannelBox.getY() - 16).withHeight (14), juce::Justification::centredLeft);
+        g.drawText ("PEDALE DALLA TASTIERA", splitBox.getBounds().withY (splitBox.getY() - 16).withHeight (14), juce::Justification::centredLeft);
+        g.drawText ("PRESET MANUALE", sfManBox.getBounds().withY (sfManBox.getY() - 16).withHeight (14), juce::Justification::centredLeft);
+        g.drawText ("PRESET PEDALE", sfPedBox.getBounds().withY (sfPedBox.getY() - 16).withHeight (14), juce::Justification::centredLeft);
+        g.drawText ("OTTAVA", sfOctBox.getBounds().withY (sfOctBox.getY() - 16).withHeight (14), juce::Justification::centredLeft);
+        g.drawText ("LIVELLO", sfLevel.getBounds().withY (sfLevel.getY() - 16).withHeight (14), juce::Justification::centredLeft);
+        auto nameArea = juce::Rectangle<int> (sfClearButton.getRight() + 10, sfClearButton.getY(), sfArea.getRight() - sfClearButton.getRight() - 10, 28);
+        ui::paintRecess (g, nameArea.toFloat());
+        g.setColour (sfError.isNotEmpty() ? C::ledRed : C::print);
+        g.drawText (sfError.isNotEmpty() ? sfError : sfName.toUpperCase(), nameArea.reduced (8, 0), juce::Justification::centredLeft, true);
+        g.setColour (C::printDim);
+        g.drawText ("PEDALIERA  -  CANALE " + juce::String (proc.pedalChannel()), juce::Rectangle<int> (14, pedalKeysArea.getY(), pedalKeysArea.getX() - 28, pedalKeysArea.getHeight()),
+                    juce::Justification::centredRight);
+    }
 
     // sotto i tiranti: il tipo di canna, come le targhette degli organi
     g.setFont (ui::Fonts::label (11.f));
@@ -276,7 +444,7 @@ void TubiDiChiesaEditor::paint (juce::Graphics& g)
     for (int i = 0; i < stopButtons.size(); ++i)
     {
         juce::String tag;
-        if (i == numStops) tag = "ONDULAZIONE DEL VENTO";
+        if (i == firstPedalStop) tag = "ONDULAZIONE DEL VENTO";
         else switch (i)
         {
             case bordone16: case tappato8: tag = "CANNE TAPPATE"; break;
@@ -306,6 +474,6 @@ void TubiDiChiesaEditor::paint (juce::Graphics& g)
             g.drawText (label, juce::Rectangle<int> (s.area.getX() + i * cw, s.area.getY() + 30, cw, 14), juce::Justification::centred);
         }
     }
-    ui::paintLogo (g, juce::Rectangle<float> ((float) getWidth() - 200.f, (float) knobsArea.getBottom() - 24.f, 186.f, 20.f), false, ui::Imprint::debossed,
+    ui::paintLogo (g, juce::Rectangle<float> ((float) getWidth() - 200.f, (float) pedalKeysArea.getCentreY() - 10.f, 186.f, 20.f), false, ui::Imprint::debossed,
                    juce::Justification::centredRight);
 }

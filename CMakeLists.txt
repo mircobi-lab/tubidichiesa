@@ -64,8 +64,11 @@ juce_add_plugin(TubiDiChiesa
 include(MBStudioUI/MBStudioUI.cmake)
 mbstudio_ui_add(TubiDiChiesa)
 
-set(TDC_SOURCES Source/PluginProcessor.cpp Source/PluginEditor.cpp)
+# registro SoundFont: TinySoundFont (MIT) e stb_vorbis per i file SF3 (pubblico dominio / MIT)
+set(TDC_SOURCES Source/PluginProcessor.cpp Source/PluginEditor.cpp Source/SoundFontLayer.cpp Source/TsfAccess.cpp)
+set_source_files_properties(Source/TsfAccess.cpp PROPERTIES COMPILE_OPTIONS "$<IF:$<CXX_COMPILER_ID:MSVC>,/w,-w>")
 target_sources(TubiDiChiesa PRIVATE ${TDC_SOURCES})
+target_include_directories(TubiDiChiesa PRIVATE third_party/TinySoundFont third_party/stb_vorbis)
 
 if(TARGET TubiDiChiesa_Standalone)
     target_sources(TubiDiChiesa_Standalone PRIVATE Source/StandaloneApp.cpp)
@@ -94,6 +97,7 @@ if(TDC_SNAPSHOT)
     juce_add_gui_app(TubiDiChiesaSnapshot PRODUCT_NAME "Tubi di Chiesa Snapshot")
     mbstudio_ui_add(TubiDiChiesaSnapshot)
     target_sources(TubiDiChiesaSnapshot PRIVATE tools/snapshot.cpp ${TDC_SOURCES})
+    target_include_directories(TubiDiChiesaSnapshot PRIVATE third_party/TinySoundFont third_party/stb_vorbis)
     target_compile_definitions(TubiDiChiesaSnapshot PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
         JucePlugin_Name="Tubi di Chiesa" JucePlugin_IsSynth=1 JucePlugin_WantsMidiInput=1 JucePlugin_ProducesMidiOutput=0 JucePlugin_IsMidiEffect=0)
     target_link_libraries(TubiDiChiesaSnapshot PRIVATE tdc_engine juce::juce_audio_utils)

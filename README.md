@@ -22,7 +22,7 @@ all'organo, con il codice scritto da zero (da CHIMERA non è stato copiato codic
 
 ## Registri
 
-Undici registri, tredici file di canne. I nomi e i piedi seguono la tradizione italiana.
+Undici registri al manuale e quattro al pedale, diciassette file di canne. I nomi e i piedi seguono la tradizione italiana.
 
 | Registro | Canne | Note |
 |---|---|---|
@@ -37,6 +37,18 @@ Undici registri, tredici file di canne. I nomi e i piedi seguono la tradizione i
 | Decimanona 1 1/3' | principale | |
 | Ripieno III | XXII, XXVI, XXIX | le file ritornano all'ottava sotto in acuto (ritornelli) |
 | Tromba 8' | ancia | |
+
+Pedale:
+
+| Registro | Canne | Note |
+|---|---|---|
+| Contrabbasso 16' | principale | |
+| Subbasso 16' | tappate | |
+| Ottava di basso 8' | principale | |
+| Trombone 8' | ancia | |
+
+Con **Tira pedale** i registri del manuale suonano anche dalla pedaliera. Nella facciata le canne del pedale si
+accendono in blu, quelle del manuale in verde; nello stereo il pedale sta nelle torri ai lati.
 
 C'è anche il **Tremolo** (ondulazione del vento). Le mutazioni (XII, XIX, XXVI) sono intervalli giusti rispetto al tasto,
 come nelle canne vere, non quinte temperate.
@@ -58,6 +70,20 @@ qualche millesimo di secondo di differenza e uno spunto un po' diverso.
 Le canne più grandi parlano lentamente, come quelle vere: un DO di 8' (65 Hz) impiega circa 0,2-0,3 secondi, il DO3 e il
 DO centrale circa 0,12, dal DO5 in su meno di 0,07; le canne da 16-30 Hz circa mezzo secondo.
 
+## Pedaliera
+
+La pedaliera arriva su un canale MIDI a parte (il 2 di partenza, si cambia dal pannello). Chi ha una sola tastiera
+può scegliere "PEDALE DALLA TASTIERA": i tasti sotto la nota scelta (da DO1 a DO4) suonano il pedale invece del
+manuale. Sul pannello c'è una pedaliera di 32 tasti (DO1-SOL3) da suonare col mouse; dal MIDI suonano tutti i 128 tasti.
+
+## SoundFont
+
+Si può caricare un file SF2 o SF3 che suona insieme alle canne: un preset sul manuale e uno sulla pedaliera
+(per esempio archi sopra e contrabbasso pizzicato sotto), con livello e ottava. La SoundFont passa dalla stessa cassa
+espressiva e dalla stessa chiesa dell'organo, segue il corista del LA (non il temperamento) e risponde alla velocita'
+dei tasti, a differenza delle canne. Il percorso del file resta salvato nel progetto: se il file viene spostato,
+l'organo suona lo stesso e la SoundFont va ricaricata. Il motore e' TinySoundFont, lo stesso di Campione.
+
 ## Comandi
 
 - **Mantice**: pressione (volume e brillantezza insieme), vento vivo (quanto cede e respira con i grandi accordi).
@@ -73,7 +99,7 @@ DO centrale circa 0,12, dal DO5 in su meno di 0,07; le canne da 16-30 Hz circa m
 - **PANIC**, **LEARN** e **CONTROLLER** come negli altri plugin MBStudio91: clic destro su qualsiasi comando per il MIDI Learn,
   profili pronti per i controller Novation, AKAI, M-Audio e Ableton Push 2.
 
-MIDI: la velocità non conta (l'organo non ha dinamica al tasto), il pedale di risonanza tiene le note, la rotella di
+MIDI: per le canne la velocità non conta (l'organo non ha dinamica al tasto), il pedale di risonanza tiene le note, la rotella di
 modulazione aggiunge tremolo, CC 11 è la cassa espressiva, CC 120/123 spengono tutto.
 
 ## Prove
@@ -91,7 +117,8 @@ I temperamenti sono calcolati dal giro delle quinte e coincidono con le tabelle 
 [tabella dei cent di hpschd.nu](https://hpschd.nu/tech/tun/cents.html) (controllati il 3 dicembre 2026).
 
 `tdc_render calib` rifà la tabella di regolazione (`Source/Voicing.inc`) dopo una modifica al modello delle canne;
-`tdc_render demo file.wav` scrive un brano di prova.
+`tdc_render demo file.wav` scrive un brano di prova. `python3 tools/make_test_sf2.py prova.sf2` crea una piccola
+SoundFont sintetica per provare il caricamento.
 
 ## Installazione
 
@@ -107,4 +134,6 @@ Per compilarlo da sé: `cmake -S . -B build && cmake --build build --config Rele
 ## Licenze
 
 Codice sotto GPL 3.0. Font Bebas Neue e Antonio sotto SIL Open Font License 1.1 (file in `MBStudioUI/fonts`).
+TinySoundFont di Bernhard Schelling sotto licenza MIT (`third_party/TinySoundFont/LICENSE`), stb_vorbis di Sean Barrett
+di pubblico dominio o MIT, a scelta.
 JUCE è di Raw Material Software.

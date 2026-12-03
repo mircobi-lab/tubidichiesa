@@ -13,14 +13,20 @@ namespace tdc
 enum Stop
 {
     bordone16, principale8, tappato8, voceUmana8, ottava4, flauto4, flautoXII,
-    decimaquinta, decimanona, ripieno, tromba8, numStops
+    decimaquinta, decimanona, ripieno, tromba8,
+    // pedale
+    contrabbasso16, subbasso16, ottavaBasso8, trombone8, numStops
 };
+
+constexpr int firstPedalStop = contrabbasso16;
+enum Division { manuale = 0, pedale = 1 };
 
 enum Temperament { equabile = 0, vallotti, kirnberger3, mesotonico, numTemperaments };
 
 struct Params
 {
     std::array<bool, numStops> stops {};
+    bool tiraPedale = false;  // unione: i registri del manuale suonano anche dalla pedaliera
     float wind = 0.5f;        // pressione del mantice 0..1
     float windLive = 0.4f;    // vento vivo: quanto cede e respira il mantice coi grandi accordi
     bool tremolo = false;
@@ -45,9 +51,10 @@ struct RankDef
     float fTop;      // sopra questa frequenza la fila ritorna all'ottava sotto (ritornello)
     int firstKey;    // registri spezzati: suonano da questo tasto in su
     float beat;      // Hz di battimento (voce umana), 0 = nessuno
+    int division;    // 0 manuale, 1 pedale
 };
 
-constexpr int numRanks = 13;
+constexpr int numRanks = 17;
 const std::array<RankDef, numRanks>& ranks();
 const char* stopName (int stop);
 const char* temperamentName (int t);
@@ -61,16 +68,17 @@ public:
     Organ();
     void prepare (double hostRate, int maxBlock);
     void setParams (const Params&);
-    void noteOn (int key);
-    void noteOff (int key);
+    void noteOn (int key, int division = manuale);
+    void noteOff (int key, int division = manuale);
     void sustain (bool);
     void modWheel (float v) { wheel = v; }
     void expressionCC (float v) { exprCC = v; }
     void panic();
-    void render (float* left, float* right, int n);
+    // addL/addR (facoltativi): suono esterno (la SoundFont) che entra nella stessa cassa espressiva e nella stessa chiesa
+    void render (float* left, float* right, int n, const float* addL = nullptr, const float* addR = nullptr);
 
     // telemetria per il pannello
-    std::array<std::atomic<float>, numKeys> keyLevel {};
+    std::array<std::atomic<float>, numKeys> keyLevel {}, pedalLevel {};
     std::atomic<float> windShown { 0.f };
     std::atomic<int> pipesSpeaking { 0 };
     double internalRate() const { return fsi; }
@@ -108,7 +116,7 @@ private:
     bool needConfig = true;
     float lastTune = -1; int lastTemper = -1;
     std::vector<Pipe> pipes;   // numRanks * numKeys
-    std::array<bool, numKeys> keyDown {}, keyHeld {};
+    std::array<std::array<bool, numKeys>, 2> keyDown {}, keyHeld {};
     bool sustainOn = false;
     std::array<float, numStops> stopGate {};
 

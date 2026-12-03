@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include "Organ.h"
+#include "SoundFontLayer.h"
 #include "MBStudioMidi.h"
 
 namespace tdc
@@ -46,6 +47,13 @@ public:
     bool loadPreset (const juce::File&);
     void requestPanic() { panicRequested = true; }
 
+    // SoundFont (thread dei messaggi)
+    bool loadSoundFont (const juce::File&, juce::String& error);
+    void clearSoundFont();
+    tdc::SoundFontLayer soundFont;
+    juce::MidiKeyboardState pedalKeyboardState;
+    int pedalChannel() const { return juce::roundToInt (p ("pedalecanale")) + 1; }
+
     juce::AudioProcessorValueTreeState params;
     mbstudio::midi::MidiMapper midiMap;
     juce::MidiKeyboardState keyboardState;
@@ -54,6 +62,11 @@ public:
 
 private:
     tdc::Params readParams();
+    struct Event { int pos; int type; int key; int div; float vel; };   // MIDI gia' smistato fra manuale e pedale
+    enum { evOn, evOff, evSustain, evWheel, evExpr, evPanic };
+    std::vector<Event> events;
+    std::array<std::array<int8_t, 128>, 16> route {};                   // divisione usata da ogni nota accesa
+    std::vector<float> sfL, sfR;
     void replaceAll (const juce::ValueTree&);
 
     std::vector<tdc::Preset> presets;

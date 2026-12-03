@@ -18,23 +18,30 @@ using cd = std::complex<double>;
 // Disposizione: nomi e piedi come negli organi italiani. Le file di mutazione (XII, XIX, file del ripieno)
 // sono accordate giuste rispetto al tasto (rapporti 3, 6, 12...), come le canne vere.
 const std::array<RankDef, numRanks> rankTable { {
-    { bordone16,    "BORDONE 16'",        0.5f, 2, 0.95f, 9000.f, 0,  0.f },
-    { principale8,  "PRINCIPALE 8'",      1.f,  0, 1.00f, 9000.f, 0,  0.f },
-    { tappato8,     "FLAUTO TAPPATO 8'",  1.f,  2, 0.85f, 9000.f, 0,  0.f },
-    { voceUmana8,   "VOCE UMANA 8'",      1.f,  0, 0.60f, 9000.f, 60, 1.f },   // solo soprani, dal DO centrale
-    { ottava4,      "OTTAVA 4'",          2.f,  0, 0.80f, 9000.f, 0,  0.f },
-    { flauto4,      "FLAUTO IN VIII 4'",  2.f,  1, 0.75f, 9000.f, 0,  0.f },
-    { flautoXII,    "FLAUTO IN XII",      3.f,  1, 0.60f, 9000.f, 0,  0.f },
-    { decimaquinta, "DECIMAQUINTA 2'",    4.f,  0, 0.62f, 9000.f, 0,  0.f },
-    { decimanona,   "DECIMANONA 1 1/3'",  6.f,  0, 0.50f, 9000.f, 0,  0.f },
-    { ripieno,      "VIGESIMASECONDA",    8.f,  0, 0.42f, 5300.f, 0,  0.f },   // file del ripieno: ritornelli
-    { ripieno,      "VIGESIMASESTA",      12.f, 0, 0.36f, 5300.f, 0,  0.f },
-    { ripieno,      "VIGESIMANONA",       16.f, 0, 0.32f, 5300.f, 0,  0.f },
-    { tromba8,      "TROMBA 8'",          1.f,  3, 0.85f, 2300.f, 0,  0.f },
+    { bordone16,    "BORDONE 16'",        0.5f, 2, 0.95f, 9000.f, 0,  0.f , 0 },
+    { principale8,  "PRINCIPALE 8'",      1.f,  0, 1.00f, 9000.f, 0,  0.f , 0 },
+    { tappato8,     "FLAUTO TAPPATO 8'",  1.f,  2, 0.85f, 9000.f, 0,  0.f , 0 },
+    { voceUmana8,   "VOCE UMANA 8'",      1.f,  0, 0.60f, 9000.f, 60, 1.f , 0 },   // solo soprani, dal DO centrale
+    { ottava4,      "OTTAVA 4'",          2.f,  0, 0.80f, 9000.f, 0,  0.f , 0 },
+    { flauto4,      "FLAUTO IN VIII 4'",  2.f,  1, 0.75f, 9000.f, 0,  0.f , 0 },
+    { flautoXII,    "FLAUTO IN XII",      3.f,  1, 0.60f, 9000.f, 0,  0.f , 0 },
+    { decimaquinta, "DECIMAQUINTA 2'",    4.f,  0, 0.62f, 9000.f, 0,  0.f , 0 },
+    { decimanona,   "DECIMANONA 1 1/3'",  6.f,  0, 0.50f, 9000.f, 0,  0.f , 0 },
+    { ripieno,      "VIGESIMASECONDA",    8.f,  0, 0.42f, 5300.f, 0,  0.f , 0 },   // file del ripieno: ritornelli
+    { ripieno,      "VIGESIMASESTA",      12.f, 0, 0.36f, 5300.f, 0,  0.f , 0 },
+    { ripieno,      "VIGESIMANONA",       16.f, 0, 0.32f, 5300.f, 0,  0.f , 0 },
+    { tromba8,      "TROMBA 8'",          1.f,  3, 0.85f, 2300.f, 0,  0.f , 0 },
+    // pedale: le canne piu' grandi, nelle torri ai lati della facciata
+    { contrabbasso16, "CONTRABBASSO 16'", 0.5f, 0, 1.00f, 9000.f, 0,  0.f , 1 },
+    { subbasso16,   "SUBBASSO 16'",       0.5f, 2, 1.00f, 9000.f, 0,  0.f , 1 },
+    { ottavaBasso8, "OTTAVA DI BASSO 8'", 1.f,  0, 0.85f, 9000.f, 0,  0.f , 1 },
+    { trombone8,    "TROMBONE 8'",        1.f,  3, 0.85f, 2300.f, 0,  0.f , 1 },
 } };
+static_assert (sizeof (rankTable) > 0, "");
 
 const char* stopNames[] = { "BORDONE 16'", "PRINCIPALE 8'", "FLAUTO TAPPATO 8'", "VOCE UMANA 8'", "OTTAVA 4'", "FLAUTO IN VIII 4'",
-                            "FLAUTO IN XII", "DECIMAQUINTA 2'", "DECIMANONA 1 1/3'", "RIPIENO III", "TROMBA 8'" };
+                            "FLAUTO IN XII", "DECIMAQUINTA 2'", "DECIMANONA 1 1/3'", "RIPIENO III", "TROMBA 8'",
+                            "CONTRABBASSO 16'", "SUBBASSO 16'", "OTTAVA DI BASSO 8'", "TROMBONE 8'" };
 const char* temperNames[] = { "EQUABILE", "VALLOTTI", "KIRNBERGER III", "MESOTONICO 1/4" };
 
 inline float fastTanh (float x)
@@ -335,34 +342,39 @@ void Organ::configurePipe (Pipe& pp, int r, int k)
     double spread = 0.25 + 0.75 * std::min (1.0, std::abs (k - 48) / 40.0);
     if (d.kind == 3) spread *= 0.4;
     if (f < 70) spread *= 0.5;
+    if (d.division == pedale) spread = 0.55 + 0.25 * std::min (1.0, std::abs (k - 36) / 24.0);   // torri laterali
     pp.pos = (float) (side * spread);   // la larghezza stereo si applica in render
     pp.onsetScale = (float) std::min (1.0, f / 220.0);   // nelle canne lunghe la turbolenza si accumula
     pp.chiffDecay = (float) std::exp (-1.0 / ((0.02 + 0.5 * std::min (tOn, 0.12)) * (0.65 + 0.8 * rand01 (hash (h, 9))) * fsi));
 }
 
-void Organ::noteOn (int key)
+void Organ::noteOn (int key, int div)
 {
     if (key < 0 || key >= numKeys) return;
-    keyDown[(size_t) key] = true;
-    keyHeld[(size_t) key] = true;
+    div = div == pedale ? 1 : 0;
+    keyDown[(size_t) div][(size_t) key] = true;
+    keyHeld[(size_t) div][(size_t) key] = true;
 }
 
-void Organ::noteOff (int key)
+void Organ::noteOff (int key, int div)
 {
     if (key < 0 || key >= numKeys) return;
-    keyDown[(size_t) key] = false;
-    if (! sustainOn) keyHeld[(size_t) key] = false;
+    div = div == pedale ? 1 : 0;
+    keyDown[(size_t) div][(size_t) key] = false;
+    if (! sustainOn) keyHeld[(size_t) div][(size_t) key] = false;
 }
 
 void Organ::sustain (bool on)
 {
     sustainOn = on;
-    if (! on) for (int k = 0; k < numKeys; ++k) keyHeld[(size_t) k] = keyDown[(size_t) k];
+    if (! on) keyHeld = keyDown;
 }
 
 void Organ::panic()
 {
-    keyDown.fill (false); keyHeld.fill (false); sustainOn = false; wheel = 0;
+    for (auto& a : keyDown) a.fill (false);
+    for (auto& a : keyHeld) a.fill (false);
+    sustainOn = false; wheel = 0;
     for (auto& pp : pipes)
     {
         pp.valve = 0; pp.active = false; pp.dirty = true; pp.energy = 0; pp.chiffEnv = 0; pp.kick = 0; pp.delay = 0;
@@ -373,6 +385,7 @@ void Organ::panic()
     dcL = dcR = dcxL = dcxR = 0; limEnv = 0; limGain = 1;
     exprLp = exprLpR = 0;
     for (auto& k : keyLevel) k.store (0.f);
+    for (auto& k : pedalLevel) k.store (0.f);
 }
 
 void Organ::windStep (int n)
@@ -508,7 +521,7 @@ struct NoDenormals
 };
 }
 
-void Organ::render (float* left, float* right, int nTotal)
+void Organ::render (float* left, float* right, int nTotal, const float* addL, const float* addR)
 {
     NoDenormals guard;
     if (needConfig) configure();
@@ -523,7 +536,7 @@ void Organ::render (float* left, float* right, int nTotal)
 
         const float airAmt = 0.02f + 0.08f * p.air;
         const float chiffAmt = 0.12f * p.chiff;   // il rumore dello spunto esce anche dalla bocca: va dosato
-        std::array<float, numKeys> lvl {};
+        std::array<float, numKeys> lvl {}, plvl {};
         int speaking = 0;
         for (int r = 0; r < numRanks; ++r)
         {
@@ -532,7 +545,9 @@ void Organ::render (float* left, float* right, int nTotal)
             for (int k = 0; k < numKeys; ++k)
             {
                 auto& pp = pipes[(size_t) (r * numKeys + k)];
-                const bool want = stopOn && keyHeld[(size_t) k] && pp.exists;
+                const bool held = d.division == pedale ? keyHeld[1][(size_t) k]
+                                                       : (keyHeld[0][(size_t) k] || (p.tiraPedale && keyHeld[1][(size_t) k]));
+                const bool want = stopOn && held && pp.exists;
                 if (! pp.active)
                 {
                     if (! want) continue;
@@ -558,11 +573,11 @@ void Organ::render (float* left, float* right, int nTotal)
                 const float pk = renderPipe (pp, want ? 1.f : 0.f, airAmt, chiffAmt, gL, gR, ni, iL.data(), iR.data());
                 pp.energy = pk;
                 if (! want && pp.valve < 1e-3f && pk < 2e-5f) { pp.active = false; pp.valve = 0; }
-                if (want) { ++speaking; lvl[(size_t) k] = std::max (lvl[(size_t) k], pp.valve); }
+                if (want) { ++speaking; auto& L = d.division == pedale ? plvl : lvl; L[(size_t) k] = std::max (L[(size_t) k], pp.valve); }
             }
         }
         pipesSpeaking.store (speaking);
-        for (int k = 0; k < numKeys; ++k) keyLevel[(size_t) k].store (lvl[(size_t) k]);
+        for (int k = 0; k < numKeys; ++k) { keyLevel[(size_t) k].store (lvl[(size_t) k]); pedalLevel[(size_t) k].store (plvl[(size_t) k]); }
 
         float* L = left + done;
         float* R = right + done;
@@ -590,6 +605,9 @@ void Organ::render (float* left, float* right, int nTotal)
             std::copy (iL.begin(), iL.begin() + n, L);
             std::copy (iR.begin(), iR.begin() + n, R);
         }
+
+        if (addL != nullptr && addR != nullptr)
+            for (int i = 0; i < n; ++i) { L[i] += addL[done + i]; R[i] += addR[done + i]; }
 
         // cassa espressiva: le gelosie chiuse abbassano e scuriscono
         const float eTarget = std::clamp (p.expression * exprCC, 0.f, 1.f);
