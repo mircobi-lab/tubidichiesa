@@ -30,7 +30,7 @@ const std::array<RankDef, numRanks> rankTable { {
     { ripieno,      "VIGESIMASECONDA",    8.f,  0, 0.42f, 5300.f, 0,  0.f },   // file del ripieno: ritornelli
     { ripieno,      "VIGESIMASESTA",      12.f, 0, 0.36f, 5300.f, 0,  0.f },
     { ripieno,      "VIGESIMANONA",       16.f, 0, 0.32f, 5300.f, 0,  0.f },
-    { tromba8,      "TROMBA 8'",          1.f,  3, 0.65f, 2300.f, 0,  0.f },
+    { tromba8,      "TROMBA 8'",          1.f,  3, 0.85f, 2300.f, 0,  0.f },
 } };
 
 const char* stopNames[] = { "BORDONE 16'", "PRINCIPALE 8'", "FLAUTO TAPPATO 8'", "VOCE UMANA 8'", "OTTAVA 4'", "FLAUTO IN VIII 4'",
@@ -333,7 +333,7 @@ void Organ::configurePipe (Pipe& pp, int r, int k)
     if (d.kind == 3) spread *= 0.4;
     if (f < 70) spread *= 0.5;
     pp.pos = (float) (side * spread);   // la larghezza stereo si applica in render
-    pp.onsetScale = (float) std::min (1.0, std::pow (f / 220.0, 0.3));   // nelle canne lunghe la turbolenza si accumula
+    pp.onsetScale = (float) std::min (1.0, f / 220.0);   // nelle canne lunghe la turbolenza si accumula
     pp.chiffDecay = (float) std::exp (-1.0 / ((0.02 + 0.5 * std::min (tOn, 0.12)) * fsi));
 }
 
@@ -407,9 +407,9 @@ float Organ::renderPipe (Pipe& pp, float vt, float airAmt, float chiffAmt, float
     float ax = pp.ax, ay = pp.ay, lp = pp.lp, yPrev = pp.yPrev, valve = pp.valve, chiff = pp.chiffEnv, ph = pp.phase;
     const float eta = pp.eta, b1 = 1.f - pp.lpA, refl = pp.sign * pp.gr, drive = pp.jetDrive, J = pp.jetGain, bias = pp.bias, biasT = pp.biasT;
     const float rad = pp.rad, out = pp.out, airN = pp.air * airAmt, chiffDecay = pp.chiffDecay;
-    const float onsetN = (0.12f + 0.25f * chiffAmt) * pp.onsetScale, jetSign = -pp.sign, rad2 = pp.rad2;
+    const float onsetN = (0.03f + 0.35f * chiffAmt) * pp.onsetScale, jetSign = -pp.sign, rad2 = pp.rad2;
     float oPrev = pp.oPrev, jlp = pp.jlp, pPrev = pp.pPrev;
-    const float frontK = pp.kind < 3 ? 2.0f : 0.f;
+    const float frontK = pp.kind < 3 ? 0.6f : 0.f;
     const float jb1 = 1.f - pp.jetA, db1 = 1.f - pp.dcA;
     float ydc = pp.ydc;
     const float rate = vt > valve ? pp.onRate : pp.offRate;
@@ -516,7 +516,7 @@ void Organ::render (float* left, float* right, int nTotal)
         windStep (ni);
 
         const float airAmt = 0.02f + 0.08f * p.air;
-        const float chiffAmt = 0.6f * p.chiff;
+        const float chiffAmt = 0.12f * p.chiff;   // il rumore dello spunto esce anche dalla bocca: va dosato
         std::array<float, numKeys> lvl {};
         int speaking = 0;
         for (int r = 0; r < numRanks; ++r)
