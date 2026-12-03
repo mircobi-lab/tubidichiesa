@@ -209,7 +209,7 @@ void Organ::configurePipe (Pipe& pp, int r, int k)
     const auto& d = rankTable[(size_t) r];
     const uint32_t h = hash ((uint32_t) r + 11u, (uint32_t) k + 3u);
     const double key = (double) std::clamp (p.tuneA, 400.f, 480.f) * std::pow (2.0, (k - 69 + temperamentCents (p.temperament, k % 12) / 100.0) / 12.0);
-    double f = key * d.ratio * std::pow (2.0, (rand01 (h) - 0.5) * 2.4 / 1200.0);        // +-1,2 cent da canna a canna: interferenze lente fra le file
+    double f = key * d.ratio * std::pow (2.0, (rand01 (h) - 0.5) * 3.6 / 1200.0);        // +-1,8 cent da canna a canna: interferenze lente fra le file
     if (d.beat > 0) f += (1.6 + 0.8 * rand01 (hash (h, 5))) * std::sqrt (f / 261.6);       // voce umana: battimento lento, ~2 Hz al DO centrale
     while (f > d.fTop) f *= 0.5;
     while (f < 16.0) f *= 2.0;
@@ -229,7 +229,7 @@ void Organ::configurePipe (Pipe& pp, int r, int k)
     }
     // regime morbido (getto che oscilla attorno al labbro, non un'onda quadra) e innesco forte all'attacco;
     // alla bocca irradia anche il flusso del getto: sono le armoniche pari del suono flautato
-    const double mouthTable[] = { 1.6, 1.2, 0.15, 0.0 }, boostTable[] = { 3.0, 3.0, 2.5, 0.0 };
+    const double mouthTable[] = { 1.6, 1.2, 0.15, 0.0 }, boostTable[] = { 5.0, 3.0, 2.5, 0.0 };
     double mouthMix = mouthTable[d.kind], boost = boostTable[d.kind], bigBoost = 1.0;
 #ifdef TDC_TUNING   // solo per provare regolazioni dalla riga di comando, mai nel plugin
     if (const char* e = std::getenv (d.kind == 0 ? "TDC_P0" : (d.kind == 1 ? "TDC_P1" : (d.kind == 2 ? "TDC_P2" : "TDC_PX"))))
@@ -323,7 +323,10 @@ void Organ::configurePipe (Pipe& pp, int r, int k)
 
     const double tOn = (d.kind == 3 ? 0.003 + 0.012 * std::sqrt (65.4 / f) : 0.004 + 0.032 * std::sqrt (65.4 / f));
     const double tOff = 0.003 + 0.014 * std::sqrt (65.4 / f);
-    pp.onRate = (float) (1 - std::exp (-1.0 / (std::min (tOn, 0.12) * fsi)));
+    // ogni canna ha il suo carattere all'attacco, come le canne vere: piu' o meno spunto, piu' o meno pronta
+    pp.chiffVar = (float) (0.45 + 1.1 * rand01 (hash (h, 7)));
+    const double tOnVar = tOn * (0.75 + 0.6 * rand01 (hash (h, 8)));
+    pp.onRate = (float) (1 - std::exp (-1.0 / (std::min (tOnVar, 0.14) * fsi)));
     pp.offRate = (float) (1 - std::exp (-1.0 / (std::min (tOff, 0.06) * fsi)));
     pp.weight = (float) (std::clamp (std::sqrt (65.4 / f), 0.15, 2.0) * d.level * (d.kind == 3 ? 1.3 : 1.0));
 
@@ -334,7 +337,7 @@ void Organ::configurePipe (Pipe& pp, int r, int k)
     if (f < 70) spread *= 0.5;
     pp.pos = (float) (side * spread);   // la larghezza stereo si applica in render
     pp.onsetScale = (float) std::min (1.0, f / 220.0);   // nelle canne lunghe la turbolenza si accumula
-    pp.chiffDecay = (float) std::exp (-1.0 / ((0.02 + 0.5 * std::min (tOn, 0.12)) * fsi));
+    pp.chiffDecay = (float) std::exp (-1.0 / ((0.02 + 0.5 * std::min (tOn, 0.12)) * (0.65 + 0.8 * rand01 (hash (h, 9))) * fsi));
 }
 
 void Organ::noteOn (int key)
@@ -362,7 +365,7 @@ void Organ::panic()
     keyDown.fill (false); keyHeld.fill (false); sustainOn = false; wheel = 0;
     for (auto& pp : pipes)
     {
-        pp.valve = 0; pp.active = false; pp.dirty = true; pp.energy = 0; pp.chiffEnv = 0;
+        pp.valve = 0; pp.active = false; pp.dirty = true; pp.energy = 0; pp.chiffEnv = 0; pp.kick = 0; pp.delay = 0;
     }
     for (auto& l : lines) { std::fill (l.b.begin(), l.b.end(), 0.f); l.lp = 0; }
     std::fill (pre.begin(), pre.end(), 0.f);
@@ -426,9 +429,11 @@ float Organ::renderPipe (Pipe& pp, float vt, float airAmt, float chiffAmt, float
     float jetFlow = 0, kick = pp.kick, shimmer = 1.f;
     const float mouthMix = pp.mouthMix, boost = pp.boost, kickDecay = pp.kickDecay, envRel = pp.envRel, invTarget = pp.invTarget;
     float yEnv = pp.yEnv;
+    int delay = pp.delay;
     for (int i = 0; i < n; ++i)
     {
-        valve += (vt - valve) * rate;
+        if (delay > 0) --delay;
+        else valve += (vt - valve) * rate;
         const float P = pressBuf[(size_t) i] * valve;
         const float front = (P - pPrev) * frontK;      // fronte di pressione all'apertura del ventilabro
         pPrev = P;
@@ -453,7 +458,7 @@ float Organ::renderPipe (Pipe& pp, float vt, float airAmt, float chiffAmt, float
             yEnv = std::max (std::abs (y), yEnv * envRel);
             const float hook = std::max (0.f, 1.f - yEnv * invTarget);
             in += drive * (1.f + boost * kick * hook) * jetFlow;
-            kick *= kickDecay;
+            if (valve > 0.7f && hook < 0.3f) kick *= kickDecay;   // l'innesco si consuma solo a vento arrivato e canna agganciata
             in += white (rng) * onsetN * chiff * valve;      // turbolenza all'apertura del ventilabro
             chiff *= chiffDecay;
         }
@@ -481,6 +486,7 @@ float Organ::renderPipe (Pipe& pp, float vt, float airAmt, float chiffAmt, float
         peak = std::max (peak, std::abs (y));
     }
     if (chiff < 1e-5f) chiff = 0.f;
+    pp.delay = vt > 0.5f ? delay : 0;
     pp.w = w; pp.jw = jw; pp.ax = ax; pp.ay = ay; pp.lp = lp; pp.yPrev = yPrev; pp.oPrev = oPrev; pp.jlp = jlp; pp.pPrev = pPrev; pp.ydc = ydc; pp.kick = kick < 1e-5f ? 0.f : kick; pp.yEnv = yEnv; pp.valve = valve; pp.chiffEnv = chiff; pp.phase = ph; pp.rng = rng;
     return peak;
 }
@@ -539,7 +545,14 @@ void Organ::render (float* left, float* right, int nTotal)
                     pp.active = true;
                     pp.phase = 0;
                 }
-                if (want && pp.valve < 0.3f && pp.chiffEnv < 0.05f) { pp.chiffEnv = 1.f; pp.kick = 1.f; pp.yEnv = 0.f; }   // nuova nota: spunto e innesco
+                if (want && pp.valve < 0.3f && pp.chiffEnv < 0.05f && pp.delay == 0 && pp.kick < 0.05f)
+                {
+                    // nuova nota: spunto e innesco, mai due volte uguali; il vento arriva alle canne in tempi un po' diversi
+                    pp.rng = hash (pp.rng, (uint32_t) ++noteCounter);
+                    pp.chiffEnv = pp.chiffVar * (0.7f + 0.6f * rand01 (pp.rng));
+                    pp.kick = 1.f; pp.yEnv = 0.f;
+                    pp.delay = (int) (rand01 (hash (pp.rng, 3)) * 0.010 * fsi);
+                }
                 const float pos = std::clamp (pp.pos * p.width, -1.f, 1.f);
                 const float gL = std::cos ((pos + 1.f) * 0.25f * (float) pi), gR = std::sin ((pos + 1.f) * 0.25f * (float) pi);
                 const float pk = renderPipe (pp, want ? 1.f : 0.f, airAmt, chiffAmt, gL, gR, ni, iL.data(), iR.data());

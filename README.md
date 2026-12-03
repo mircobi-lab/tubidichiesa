@@ -50,11 +50,13 @@ Suonano tutti i 128 tasti MIDI, da DO-1 a SOL9. Dove una canna vera non può esi
 
 Il getto ha un innesco: all'attacco spinge forte finche' la canna non arriva al suo livello, poi si assesta su un regime
 morbido. Cosi' le canne parlano in fretta ma a regime non diventano un'onda quadra (che suonerebbe come un'ancia o una
-fisarmonica). Da canna a canna c'e' uno scarto d'intonazione di +-1,2 cent, come negli organi veri: negli accordi e nel
-ripieno le armoniche delle file interferiscono lentamente fra loro.
+fisarmonica). Da canna a canna c'e' uno scarto d'intonazione di +-1,8 cent, come negli organi veri: negli accordi e nel
+ripieno le armoniche delle file interferiscono lentamente fra loro. Anche l'attacco non e' mai uguale: ogni canna ha
+il suo spunto (piu' o meno soffio, piu' o meno pronta) e a ogni pressione del tasto il vento arriva alle canne con
+qualche millesimo di secondo di differenza e uno spunto un po' diverso.
 
-Le canne più grandi parlano lentamente, come quelle vere: un DO di 8' (65 Hz) impiega circa 0,3 secondi, il DO3 circa 0,2,
-il DO centrale circa 0,1; le canne da 16-30 Hz circa mezzo secondo.
+Le canne più grandi parlano lentamente, come quelle vere: un DO di 8' (65 Hz) impiega circa 0,2-0,3 secondi, il DO3 e il
+DO centrale circa 0,12, dal DO5 in su meno di 0,07; le canne da 16-30 Hz circa mezzo secondo.
 
 ## Comandi
 
@@ -80,9 +82,9 @@ modulazione aggiunge tremolo, CC 11 è la cassa espressiva, CC 120/123 spengono 
 e 44,1 kHz su tutti i 128 tasti:
 
 - errore medio d'intonazione fra 0,1 e 0,5 cent a seconda del registro, peggiore sotto i 3,2 cent
-  (in piu' c'e' lo scarto voluto di +-1,2 cent da canna a canna);
+  (in piu' c'e' lo scarto voluto di +-1,8 cent da canna a canna);
 - nessuna canna instabile dopo 2 secondi, nessun valore non valido;
-- tutti i registri con 10 note tenute (125 canne): circa il 13% di un core di uno Xeon a 2,1 GHz.
+- tutti i registri con 10 note tenute (125 canne): circa il 14% di un core di uno Xeon a 2,1 GHz.
 
 I temperamenti sono calcolati dal giro delle quinte e coincidono con le tabelle pubblicate: Vallotti come la tabella di
 [Wikipedia](https://en.wikipedia.org/wiki/Vallotti_temperament) (LA = 0), Kirnberger III entro l'arrotondamento della
